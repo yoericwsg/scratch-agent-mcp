@@ -1,5 +1,7 @@
 # Contributing
 
+> v1.10.0-beta · (c) reserved vortex studios
+
 Thanks for helping improve Scratch Agent MCP. Keep contributions local-first,
 explicit, and easy to verify.
 
@@ -23,6 +25,8 @@ generated machine-specific MCP config.
 
 ## Adding a new capability
 
+Run `npm run build`, `npm run lint`, `python -m pytest` (after installing `requirements-dev.txt`), and `npm run test:ui` as well. `npm run test:live` is opt-in against real blank editor projects in an isolated browser profile. New catalog/validation edits belong in `src/`; generated `extension/shared/` files must be rebuilt, never hand-maintained. Keep the original regression tests and extend coverage.
+
 1. Add validation and normalization in `src/core.mjs`.
 2. Add the MCP tool definition and page action in `src/server.mjs`.
 3. Add the matching permission check and allowlisted implementation in
@@ -39,3 +43,5 @@ publishing, project deletion, or hidden background edits.
 Explain what changed, how it was tested, which editor versions you tried, and
 whether the change affects Scratch, TurboWarp, or both. Small focused pull
 requests are easier to review.
+
+(c) reserved vortex studios

@@ -1,209 +1,159 @@
-# Scratch Agent MCP
+# Scratch Agent MCP · v1.10.0-beta
 
-A local-first MCP server and Chrome extension that let an AI agent inspect and make **explicitly permitted changes** in an open Scratch or TurboWarp editor. The extension is the bridge between MCP (stdio) and the editor tab; it does not automate clicks or send your Scratch login to the agent.
+> Local-first Scratch / TurboWarp editing. **(c) reserved vortex studios**
 
-> **Status:** early prototype (0.2.0). Scratch and TurboWarp can change internal editor APIs. Support is best-effort; the included tools fail with an explanatory error if the current editor cannot be inspected safely.
+An MCP stdio server and Manifest V3 extension for explicitly permitted operations in an open editor. No Scratch credentials, cookies, project publishing, cloud project downloads, telemetry uploads, remote code, or model reasoning collection.
 
-> **Fastest path:** run `master-setup.bat`, choose the integrations you actually
-> use, then follow the prompts. It is intentionally marked **ADVANCED / RISKY**.
-
-## Start here
-
-| Goal | Read/run |
-| --- | --- |
-| Guided setup | [`master-setup.bat`](master-setup.bat) or [`ADVANCED-SETUP.md`](ADVANCED-SETUP.md) |
-| Manual setup | [Install and pair](#install-and-pair) |
-| Add Cursor/OpenCode/Codex/Claude | [`INTEGRATIONS.md`](INTEGRATIONS.md) |
-| Contribute code | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
-| Report a security issue | [`SECURITY.md`](SECURITY.md) |
-
-## What it can do
-
-| MCP tool | Capability switch | Behavior |
-| --- | --- | --- |
-| `scratch_status` | Read workspace | Report editor, project ID when visible in the URL, selected target, sprites, block count, and supported controls. |
-| `scratch_inspect_workspace` | Read workspace | Read a bounded list of block opcodes/fields and the current target's variables. |
-| `scratch_create_variable` | Create variables & lists | Create a scalar variable or list on the current workspace. Existing matching variables are left alone. |
-| `scratch_build_script` | Build scripts | Add a new green-flag script from a small, validated block allowlist. Variable blocks use an existing scalar variable. |
-| `scratch_start_project` / `scratch_stop_project` | Control playback | Start the green flag or stop all running scripts. |
-| `scratch_set_turbo_mode` | Toggle TurboWarp mode | Change TurboWarp VM turbo mode where the editor exposes that feature. |
-
-Block scripts currently support `event_whenflagclicked`, a few Motion blocks, `looks_say`, `looks_sayforsecs`, `looks_think`, `looks_show`, `looks_hide`, `control_wait`, and the set/change variable blocks. New blocks are validated on both the MCP side and in the extension before changing the workspace. Scripts are limited to 32 blocks and text inputs to 500 characters.
-
-The agent operates on the **currently selected target** in the **active editor tab** (or the first matching editor tab if none is active). It does not save, publish, share, delete, or download projects. It does not read account credentials, project contents from Scratch's cloud, or private reasoning from the model.
+**Release status:** implemented beta candidate; see `docs/RELEASE.md` for observed tests and remaining distribution/CI gates. “Day 1–10” in `CHANGELOG.md` groups the requested workstreams, not a fabricated calendar history. No claim of universal bug-free editor compatibility is made.
 
 ## Requirements
 
-- Node.js 20 or later (no npm packages are required by the server).
-- Chrome or another Chromium browser supporting Manifest V3.
-- A Scratch project editor or TurboWarp editor tab.
-- An MCP-compatible AI client.
+- Windows, macOS or Linux; Node.js 20+; Python 3.11+ and Git for bootstrap.
+- Chrome / Edge supporting MV3, version 120+; an MCP-compatible local client.
+- Scratch or TurboWarp editor with **Code / Scripts** selected. Pen/Music blocks require those extensions to be added in the editor first.
+- GitHub access for private distribution, or a cached/bundled development extension.
 
-## Install and pair
-
-### 1. Generate your local pairing token
-
-From the cloned/downloaded project directory, run this in PowerShell, Terminal, or your shell:
+## Install
 
 ```sh
-node ./scripts/setup.mjs
+git clone --branch release/v1.10.0-beta https://github.com/yoericwsg/scratch-agent-mcp.git
+cd scratch-agent-mcp
+python setup.py --dry-run
+python setup.py --tag v1.10.0-beta --private-repo yoericwsg/scratch-agent-extension-private --client codex,opencode,cursor
 ```
 
-`setup.mjs` prints a randomly generated pairing token and stores it in `%LOCALAPPDATA%\ScratchAgentMCP\config.json` plus `%LOCALAPPDATA%\ScratchAgentMCP\pairing-token.txt` on Windows, or `~/.config/ScratchAgentMCP/` on macOS/Linux. Keep this token private. Your MCP client launches the server process when it connects; you normally do **not** need to run `npm start` separately. The server listens on `127.0.0.1:4317`, not your network interfaces.
+The installer checks prerequisites, verifies or provisions a **private** companion repo, downloads the pinned **v1.10.0-beta** release (or its tagged source), and falls back visibly to a valid local cache/bundled source on GitHub failure. Use `--tag` to choose another release explicitly. A newly created empty repo still needs its first extension release/tag. Existing public repositories are rejected, never silently converted or overwritten. Need to install Python first? See [advanced setup](ADVANCED-SETUP.md#repository-and-python-bootstrap-v110) for the uv / python-build-standalone repositories and commands.
 
-To rotate a token that may have leaked, run `node ./scripts/setup.mjs --rotate`,
-then re-pair the extension. Clients using the device-local setup directory do
-not need a config edit. If you explicitly set `SCRATCH_MCP_TOKEN` in a client,
-replace that private value too.
+GitHub authentication comes only from `GITHUB_TOKEN`, or an interactive device flow using an **owned, device-flow-enabled OAuth app** specified by `GITHUB_CLIENT_ID` / `--github-client-id`. There is no bundled OAuth client secret. Tokens remain in memory and are never written to snippets or source control. Installer errors never print HTTP response bodies or authorization headers.
 
-### 2. Add the MCP server to your AI client
+```sh
+python setup.py --skip-github                 # cached/bundled source, explicitly reported
+python setup.py --rotate-token                # preserve client ID, replace pairing token
+python setup.py --extension-dir /local/path   # outside this repository
+python setup.py --tag v1.10.0-beta --private-repo OWNER/REPO
+```
 
-MCP clients launch this server as a **local stdio process**. Replace the example path with the absolute path to your clone.
+Default local data directory:
 
-#### Generic `mcpServers` configuration (Claude Desktop and compatible clients)
+- Windows: `%LOCALAPPDATA%\ScratchAgentMCP`
+- macOS/Linux: `~/.config/ScratchAgentMCP`
+- Tests/isolated installations: `SCRATCH_AGENT_CONFIG_DIR` overrides both Node and Python.
+
+`config.json` stores token, port and persistent `clientId`; `pairing-token.txt` is the local pairing handoff. `extension/` contains the installed extension. Non-secret client snippets go to `integrations/`; review/merge them rather than overwriting an existing client config. Python setup does **not** silently change client settings or install a browser extension.
+
+### Manual Chrome / Edge steps
+
+1. Add the generated snippet to your MCP client and refresh its MCP connection. OpenCode V2 watches config changes (use `/reload` to force a refresh); other clients may require restarting. It launches `node /absolute/path/src/server.mjs` as **stdio**, not standalone.
+2. Open `chrome://extensions` or `edge://extensions`, enable Developer mode, click **Load unpacked**, and select the extension load path printed by setup.
+3. Open Scratch Agent Link → Settings. Enter the loopback URL/port and paste the token from the local token file. Click **Test & connect**.
+4. Confirm the displayed client ID matches setup. Open a Scratch/TurboWarp editor and select Code / Scripts. Connection becomes **Connected successfully** when the workspace is ready.
+5. Ask for `scratch_status`. Explicitly enable desired mutation capabilities, save, and review the in-editor approval before editing.
+
+Token rotation requires restarting the server and re-pairing the extension. All mutation capabilities are off by default, including upgrades from prototype defaults. Read access can also be turned off. The UI never contains dead “connected” demonstrations: a web preview is clearly labeled non-functional for pairing/storage.
+
+### Node-only setup
+
+```sh
+node scripts/setup.mjs --dry-run
+node scripts/setup.mjs
+node scripts/setup.mjs --rotate-token
+```
+
+This preserves the original local token handoff (prints the token to your terminal, not structured logs). Never capture that terminal in a bug report. For isolated bridge testing only, stop the MCP client and use `node src/server.mjs --standalone`; normal clients must omit that flag. Only one server can own a given port.
+
+## Tools and safety boundaries
+
+All 23 schemas reject unknown properties. The shared catalog contains 102 canonical opcodes. See `src/protocol.mjs` for exact schemas and annotations. Every edit is gated in the service worker; changing the UI alone cannot grant permission. The Scratch-blue/orange options page shows four everyday permissions first; extra permissions and advanced limits/privacy are collapsed until needed.
+
+| Tools | Capability | Notes |
+| --- | --- | --- |
+| `scratch_status`, `scratch_inspect_workspace` | Read workspace | Stable client/session IDs, editor/target, blocks/trees/selection, variables/lists, costume/backdrop/sound metadata, clones. |
+| `scratch_create_variable`, `scratch_create_list` | Separate variables / lists | Non-cloud data only. Legacy `create_variable(type="list")` enforces **list** permission. |
+| `scratch_build_script`, `scratch_duplicate_blocks` | Scripts | Strict canonical opcode catalog, nested reporters/conditions/substacks, fresh duplicate IDs. |
+| `scratch_move_blocks`, `scratch_delete_blocks` | Move/delete | Move, detach or attach to an **empty compatible** connection; cycle guards. Deletes require `confirm: true` and one-time browser approval. |
+| `scratch_start_project`, `scratch_stop_project`, `scratch_reset_runtime` | Playback | Reset stops scripts/clones, resets timer, disables turbo; does not restore project variables/transforms. Reset needs confirmation. |
+| `scratch_set_turbo_mode` | Turbo | Separate explicit switch. |
+| `scratch_list_costumes` | Read | Metadata only; `stage: true` lists backdrops. |
+| `scratch_create_costume`, `scratch_set_costume`, `scratch_rename_costume`, `scratch_delete_costume` | Costumes | Zero-based indices. Last costume cannot be deleted. Destructive approval cannot be skipped. |
+| `scratch_add_backdrop`, `scratch_set_backdrop` | Costumes | Explicit stage destination. |
+| `scratch_get_runtime_state` | Read | Bounded sprite transforms and non-cloud values; response includes truncation limits. |
+| `scratch_build_physics_script` | Physics + variables + scripts | Finite gravity/jump/ground-collision/edge-bounce helper. Regular Scratch blocks, **not** a physics engine. Never runs automatically. |
+| `scratch_watch_idle` | Idle watcher + read | Start/stop immediately; default 5 seconds, maximum 5 minutes; skips active operations. Changes emit redacted MCP logging notifications. |
+| `scratch_capture_diagnostic` | Diagnostics + privacy toggle | Always explicit approval; only stage canvas, fully masked by default. Saved locally under `diagnostics/`; no image bytes returned to the model. |
+
+### Nested script example
 
 ```json
 {
-  "mcpServers": {
-    "scratch-agent": {
-      "command": "node",
-      "args": ["C:/path/to/scratch-agent-mcp/src/server.mjs"]
-    }
-  }
+  "blocks": [
+    {"opcode": "event_whenflagclicked"},
+    {"opcode": "control_repeat", "values": {"TIMES": 10}, "substack": [
+      {"opcode": "motion_movesteps", "values": {"STEPS": 5}},
+      {"opcode": "control_wait", "values": {"DURATION": 0.1}}
+    ]}
+  ],
+  "idempotencyKey": "your-unique-operation-id"
 }
 ```
 
-The server reads the token from the device-local setup directory, so the token
-does not need to be copied into client config. `SCRATCH_MCP_TOKEN` remains
-available as an optional environment override for isolated/test setups.
+Dropdowns use `fields` (e.g. `motion_setrotationstyle` → `fields.STYLE`); reporter inputs use a nested block object. Scalar/list blocks use `variableName` / `listName`. Existing non-cloud variables and broadcasts must exist before references are imported. The catalog uses real Scratch opcodes (`control_if_else`, `control_wait_until`, `event_whenbackdropswitchesto`, etc.), not English aliases. `src/catalog.mjs` is the source; generated extension contracts are checked byte-for-byte.
 
-For Claude Desktop, this is usually in `%APPDATA%\Claude\claude_desktop_config.json`. Restart Claude Desktop after editing the config.
+Default limits: 200 total nodes/script, nesting depth 12, text 500 characters, image decoded size 5 MB and dimensions 4096×4096. Media accepts base64 PNG/SVG data URLs only; no remote or file URL fetches. SVG must be static/self-contained with explicit dimensions; active content, styles and external references are rejected. Blank costumes are 1×1 transparent SVGs. Rotation centers are `centerX` / `centerY` in pixels (within image dimensions).
 
-#### OpenCode example
+## Reliability
 
-Add this to `opencode.json` in your OpenCode config directory or project root.
-Use forward slashes in Windows paths. The server reads the device-local token,
-so no token belongs in this file:
+- Generation-based supervisor aborts stale fetch/backoff generations and drains them before starting another poll; bounded backoff 1–30 seconds and MV3 alarm recovery.
+- Distinct pairing, connecting, connected, degraded, disconnected and error states; five discovery attempts across 7.5 seconds.
+- The first tool call queues while the extension connects rather than demanding a manual retry. Commands have deadlines, cancellation checks after approval, and bounded queues.
+- Re-delivery uses the same command ID. Explicit idempotency keys replay prior results for 5 minutes; conflicting arguments are rejected. Worker-session execution markers prevent replay of an operation interrupted mid-edit.
+- A VM timeout is **indeterminate**, not permission to retry a mutation. Inspect/reload that tab first. Cancellation cannot undo an operation that already began executing.
+- A single VM execution lane prevents idle inspection from overlapping mutations. Idle watching stops on disconnect, permission change, navigation, worker shutdown or expiry; it does not auto-resume.
 
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "servers": {
-      "scratch-agent": {
-        "type": "local",
-        "command": ["node", "C:/path/to/scratch-agent-mcp/src/server.mjs"],
-        "protocol": "legacy"
-      }
-    }
-  }
-}
+## Private companion distribution
+
+The prototype extension was already public. Keeping its development source here does not make old or new public history private. The companion is a separate **private distribution** repository, not a claim that public source can be retracted.
+
+```sh
+npm run build
+python scripts/package_extension.py --companion-dir ../scratch-agent-extension-private
 ```
 
-For clients that do not use the local config path, set `SCRATCH_MCP_TOKEN`
-through a private machine-local environment setting rather than committing a
-token. Anyone with the token and access to your browser extension could issue
-calls to the local bridge.
+The packager exports allowlisted extension source plus licensing/release notes and writes `dist/scratch-agent-extension-1.10.0-beta.zip` with SHA-256 sidecar. It refuses to overwrite differing companion source. Provision the remote with authenticated bootstrap, then review and push the companion using your Git/GitHub account. Upload the archive to a private prerelease tagged `v1.10.0-beta`; the bootstrap will discover it. No GitHub secrets belong in either repository.
 
-### 3. Load the extension
+## Development and acceptance
 
-1. Configure and open your MCP client so it starts the local server process.
-2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Choose **Load unpacked** and select this repository's `extension` folder.
-4. Open Scratch Agent Link, then choose **Open connection settings**.
-5. Paste the setup token and press **Save & connect**. The page checks the local bridge before storing the token.
-6. Open a project in `https://scratch.mit.edu/` or `https://turbowarp.org/`. Select **Scripts** / **Code** so the block workspace is loaded.
-
-The Chrome extension host permissions are limited to those two editor sites and the local bridge. It uses Chrome's `scripting` API to run an allowlisted operation in the selected tab; it does not install an editor script or add blocks to Scratch's extension catalog.
-
-## Advanced master setup
-
-If you want a guided setup that detects installed clients and asks what to do,
-run the clearly labelled **ADVANCED / RISKY** command:
-
-```cmd
-master-setup.bat
+```sh
+npm ci
+npm run build
+npm run lint
+node --test
+python -m venv .venv
+# Activate .venv for your shell before these Python commands.
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python -m pytest
+python setup.py --dry-run
+npx playwright install chromium
+npm run test:ui
+npm run test:live        # OPT-IN: new isolated browser profile; real unsaved blank projects
+python scripts/package_extension.py
+npm audit --audit-level=moderate
+python -m pip_audit -r requirements-dev.txt
 ```
 
-It can run pairing setup, offer Codex CLI, OpenCode, Claude Code, Claude
-Desktop, Cursor, Antigravity IDE, generic MCP output, and the browser extension
-manual-load steps. It asks before config changes and process launch, backs up
-existing JSON under `%LOCALAPPDATA%\ScratchAgentMCP\backups`, and never puts the
-pairing token into generated client config.
+`npm run lint` checks **every** relevant JS file individually. `node --check src/server.mjs src/core.mjs scripts/*.mjs` is not a reliable multi-file syntax check: Node's CLI accepts a single script target. CI runs the complete file-by-file checker, Node 20/22 and Python 3.11/3.12 across Windows/macOS/Linux, plus browser UI tests. Hosted CI is only verified after a push/run; local test success is not a hosted CI result.
 
-Preview detection without writing, opening, or launching anything:
-
-```cmd
-master-setup.bat --dry-run
-```
-
-Read [ADVANCED-SETUP.md](ADVANCED-SETUP.md) and
-[INTEGRATIONS.md](INTEGRATIONS.md) first. Browser extensions cannot be silently
-installed by a local script; **Load unpacked** remains a manual Chrome/Edge
-step.
-
-## Settings and safety
-
-The extension settings page has individual switches for:
-
-- Read workspace (on by default)
-- Create variables and lists (on by default)
-- Build scripts (off by default)
-- Control playback (off by default)
-- TurboWarp mode (off by default)
-- Ask before edits (on by default; one-time confirmation for variables and scripts)
-
-Permissions are enforced in the extension service worker, not just hidden from the UI. The browser page cannot invoke the main-world execution function directly. The bridge checks a bearer token with a timing-safe comparison, only listens on the IPv4 loopback interface, limits CORS to Chrome extension origins, and bounds request sizes and tool inputs. Never paste the token in a public issue, repo, or chat.
-
-Editing blocks changes the open project in the browser. Review it and use the editor's own save controls if you want to save. A browser tab may already be authenticated to Scratch; the agent itself is not given your Scratch password or session cookies.
+`npm run preview` serves extension pages at `http://127.0.0.1:4173/` for visual/UI testing. No runtime dependencies are required by the Node server or Python installer; Playwright/pytest/auditing tools are development-only.
 
 ## Troubleshooting
 
-- **“MCP server is offline”** — make sure your MCP client is connected and has launched the server process; verify the extension token matches `%LOCALAPPDATA%\ScratchAgentMCP\config.json`. For standalone pairing tests, stop the MCP client first, then run `node .\src\server.mjs` from the repo.
-- **“Open a Scratch project editor…”** — navigate to a project editor, not the Scratch homepage or a shared-project player.
-- **Workspace not ready** — choose Scripts/Code, wait for blocks to appear, then retry. Reloading the editor may help after Scratch updates.
-- **Permission is off** — turn on the corresponding capability in Settings. Script and variable edits can additionally prompt once for approval.
-- **Client does not discover tools** — restart the MCP client after editing its config and confirm its local process can run `node`.
-- **Port 4317 is busy** — edit the `port` in `%LOCALAPPDATA%\ScratchAgentMCP\config.json` and update `BRIDGE_URL` in `extension/service-worker.js` plus the extension host permission before loading the extension. (Configurable port UI is not included yet.)
+- **Pairing rejected:** read the device-local token file, check selected port, rotate only if necessary, restart server and re-pair.
+- **No editor / still loading / workspace not ready:** these are separate error codes. Open Code / Scripts; discovery retries automatically. Never use a shared-project player as the editor.
+- **Port busy:** stop the other MCP/standalone bridge or change `config.json`'s port and the extension bridge URL; no source edit is needed.
+- **Indeterminate result:** do not issue a new idempotency key blindly. Inspect the workspace, reload, then decide whether an operation still needs doing.
+- **GitHub unavailable:** inspect the explicit warning and cache source. A fallback setup is not proof private repo provisioning succeeded.
+- **Permission denied:** enable only the named capability and save. Diagnostics and physics have additional prerequisites.
 
-## Development and checks
+See `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/RELEASE.md`, `INTEGRATIONS.md`, and `CHANGELOG.md`. MIT license retained. Independent of the Scratch Foundation and TurboWarp; no endorsement is implied.
 
-This project has no third-party runtime dependencies.
-
-```powershell
-node --test
-node --check .\src\server.mjs
-node --check .\src\core.mjs
-node --check .\scripts\setup.mjs
-node --check .\scripts\master-setup.mjs
-node --check .\scripts\preview.mjs
-node --check .\extension\service-worker.js
-node --check .\extension\content.js
-node --check .\extension\options.js
-node --check .\extension\popup.js
-```
-
-To preview the settings screen outside Chrome without connecting it:
-
-```powershell
-node .\scripts\preview.mjs
-```
-
-Then open `http://127.0.0.1:4173/options.html`. This is only a visual preview; connection and storage actions require the unpacked extension.
-
-The page-to-extension `postMessage` bridge is intentionally not used: it would allow the page to fake operation results or invoke editor actions. The service worker runs a self-contained function through `chrome.scripting.executeScript` only after permission checks (and, for edits, user approval).
-
-## GitHub repository
-
-This project is published publicly at <https://github.com/yoericwsg/scratch-agent-mcp>. Clone it with:
-
-```powershell
-git clone https://github.com/yoericwsg/scratch-agent-mcp.git
-cd scratch-agent-mcp
-```
-
-Then follow the install steps above. For your own version, use GitHub's **Fork** button or create a separate repository under your account and push your clone there. Never commit your local pairing token.
-
-## License and project relationship
-
-This project is MIT-licensed (see `LICENSE`). Scratch is a project of the Scratch Foundation, and TurboWarp is a separate project. This is an independent community tool, not affiliated with or endorsed by either project. Review each project's own trademarks and policies before distribution.
+(c) reserved vortex studios

@@ -24,4 +24,6 @@ test('merges the OpenCode servers object and preserves unrelated config', () => 
     assert.equal(result.mcp.enabled, true);
     assert.equal(result.mcp.servers.other.type, 'local');
     assert.equal(result.mcp.servers['scratch-agent'].protocol, 'legacy');
+    assert.equal(Object.hasOwn(result.mcp.servers['scratch-agent'], 'enabled'), false);
+    assert.equal(Object.hasOwn(result.mcp.servers['scratch-agent'], 'environment'), false);
 });

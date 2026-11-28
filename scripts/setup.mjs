@@ -1,35 +1,13 @@
-import {randomBytes} from 'node:crypto';
-import {mkdir, readFile, writeFile} from 'node:fs/promises';
-import {homedir} from 'node:os';
 import {join} from 'node:path';
-
-const appData = process.env.LOCALAPPDATA || join(homedir(), '.config');
-const configDirectory = join(appData, 'ScratchAgentMCP');
-const configPath = join(configDirectory, 'config.json');
-const tokenPath = join(configDirectory, 'pairing-token.txt');
-
-await mkdir(configDirectory, {recursive: true});
-
-let config;
+import {ensureConfig, configDirectory, VERSION} from '../src/config.mjs';
 try {
-    config = JSON.parse(await readFile(configPath, 'utf8'));
-} catch {
-    config = {};
-}
-
-if (process.argv.includes('--rotate') || typeof config.token !== 'string' || config.token.length < 32) {
-    config.token = randomBytes(32).toString('hex');
-}
-if (!Number.isInteger(config.port) || config.port < 1024 || config.port > 65535) {
-    config.port = 4317;
-}
-
-await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, {mode: 0o600});
-await writeFile(tokenPath, config.token, {mode: 0o600});
-
-console.log('Scratch Agent MCP is paired locally.');
-console.log(`Config: ${configPath}`);
-console.log(`Token file: ${tokenPath}`);
-console.log('\nPaste this pairing token into the extension Settings page:');
-console.log(config.token);
-console.log('\nThen add the MCP server to your agent using the command shown in README.md.');
+    const dryRun = process.argv.includes('--dry-run');
+    const config = await ensureConfig({rotate: process.argv.includes('--rotate') || process.argv.includes('--rotate-token'), dryRun});
+    console.log(`Scratch Agent MCP ${VERSION} — ${dryRun ? 'DRY RUN (no files changed)' : 'local pairing ready'}`);
+    console.log(`Client ID: ${config.clientId}${dryRun ? ' (planned if not yet persisted)' : ''}`);
+    console.log(`Config: ${join(configDirectory(), 'config.json')}`);
+    console.log(`Token file: ${join(configDirectory(), 'pairing-token.txt')}`);
+    if (!dryRun) console.log(`\nPaste this token into the extension Settings page (do not share):\n${config.token}`);
+    console.log('Your MCP client launches src/server.mjs. Load unpacked in chrome://extensions or edge://extensions.');
+    console.log('(c) reserved vortex studios');
+} catch (error) { console.error(`SETUP_FAILED: ${error.message}`); process.exitCode = 1; }

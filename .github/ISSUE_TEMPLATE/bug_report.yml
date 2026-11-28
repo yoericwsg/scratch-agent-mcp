@@ -7,11 +7,12 @@ body:
     attributes:
       value: |
         Do not include pairing tokens, browser profiles, cookies, or private project contents.
+        (c) reserved vortex studios
   - type: input
     id: version
     attributes:
       label: Version
-      placeholder: "0.2.0"
+      placeholder: "1.10.0-beta"
     validations:
       required: true
   - type: input

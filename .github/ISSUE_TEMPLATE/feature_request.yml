@@ -3,6 +3,9 @@ description: Suggest a focused, safety-preserving improvement.
 title: "[Feature]: "
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: "(c) reserved vortex studios"
   - type: textarea
     id: problem
     attributes:

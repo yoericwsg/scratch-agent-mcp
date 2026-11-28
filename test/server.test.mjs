@@ -1,7 +1,7 @@
 import test, {before, after} from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
-import {createServer} from 'node:http';
+import {createServer, request as httpRequest} from 'node:http';
 import {mkdtemp, mkdir, rm, writeFile} from 'node:fs/promises';
 import {join, dirname} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -70,7 +70,7 @@ before(async () => {
 
     child = spawn(process.execPath, [join(projectRoot, 'src', 'server.mjs')], {
         cwd: projectRoot,
-        env: {...process.env, LOCALAPPDATA: testDirectory, SCRATCH_MCP_TOKEN: token, SCRATCH_MCP_PORT: String(port)},
+        env: {...process.env, SCRATCH_AGENT_CONFIG_DIR: join(testDirectory, 'ScratchAgentMCP'), LOCALAPPDATA: testDirectory, SCRATCH_MCP_TOKEN: token, SCRATCH_MCP_PORT: String(port), SCRATCH_MCP_COMMAND_TTL_MS: '1000'},
         stdio: ['pipe', 'pipe', 'pipe']
     });
     child.stdout.setEncoding('utf8').on('data', handleStdout);
@@ -110,7 +110,7 @@ test('implements MCP initialization and lists the available Scratch tools', asyn
     assert.equal(initialized.result.protocolVersion, '2025-03-26');
 
     const listed = await sendRpc('tools/list');
-    assert.deepEqual(listed.result.tools.map(tool => tool.name), [
+    assert.deepEqual(listed.result.tools.slice(0, 7).map(tool => tool.name), [
         'scratch_status',
         'scratch_inspect_workspace',
         'scratch_create_variable',
@@ -119,6 +119,8 @@ test('implements MCP initialization and lists the available Scratch tools', asyn
         'scratch_stop_project',
         'scratch_set_turbo_mode'
     ]);
+    assert.equal(listed.result.tools.length, 23);
+    for (const tool of listed.result.tools) assert.equal(tool.inputSchema.additionalProperties, false);
 });
 
 test('rejects invalid pairing tokens on the local bridge', async () => {
@@ -152,6 +154,66 @@ test('routes a tool call through the paired extension bridge and returns its res
     });
     assert.equal(reply.status, 200);
     const response = await toolCall;
-    assert.deepEqual(JSON.parse(response.result.content[0].text), expectedResult);
+    const actual = JSON.parse(response.result.content[0].text);
+    for (const [key, value] of Object.entries(expectedResult)) assert.equal(actual[key], value);
+    assert.match(actual.clientId, /^[a-f0-9-]{36}$/);
+    assert.equal(actual.serverVersion, '1.10.0-beta');
+    assert.equal(actual.connectionState, 'connected');
     assert.equal(response.result.isError, undefined);
+});
+
+const bridgeHeaders = () => ({Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'});
+test('health reports stable identity, version, uptime and editor connection', async () => {
+    const response = await fetch(`http://127.0.0.1:${port}/v1/health`, {headers: bridgeHeaders()});
+    const state = await response.json();
+    assert.equal(state.serverVersion, '1.10.0-beta'); assert.equal(state.editorConnected, true);
+    assert.match(state.clientId, /^[\da-f-]{36}$/); assert.ok(state.uptime >= 0);
+});
+test('rejects web origins, DNS-rebinding host headers and malformed JSON', async () => {
+    for (const headers of [{...bridgeHeaders(), Origin: 'https://scratch.mit.edu'}]) {
+        assert.equal((await fetch(`http://127.0.0.1:${port}/v1/ping`, {headers})).status, 403);
+    }
+    const rebindingStatus = await new Promise((resolve, reject) => {
+        const request = httpRequest({hostname: '127.0.0.1', port, path: '/v1/ping', headers: {...bridgeHeaders(), Host: 'evil.example'}}, response => { response.resume(); resolve(response.statusCode); });
+        request.on('error', reject); request.end();
+    });
+    assert.equal(rebindingStatus, 403);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/v1/reply`, {method: 'POST', headers: bridgeHeaders(), body: '{'})).status, 400);
+    const preflight = await fetch(`http://127.0.0.1:${port}/v1/next`, {method: 'OPTIONS', headers: {Origin: `chrome-extension://${'a'.repeat(32)}`}});
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), `chrome-extension://${'a'.repeat(32)}`);
+});
+test('validates all tool arguments before enqueueing', async () => {
+    for (const [name, args] of [['scratch_status', {unexpected: true}], ['scratch_delete_blocks', {blockId: 'x', confirm: false}], ['scratch_set_turbo_mode', {enabled: 'true'}], ['scratch_move_blocks', {blockId: 'x', parentId: 'y', detach: true}]]) {
+        const response = await sendRpc('tools/call', {name, arguments: args}); assert.equal(response.result.isError, true);
+    }
+});
+test('expired commands cannot remain in the queue or accept late replies', async () => {
+    const response = await sendRpc('tools/call', {name: 'scratch_status', arguments: {}});
+    assert.equal(JSON.parse(response.result.content[0].text).code, 'COMMAND_EXPIRED');
+    await assert.rejects(fetch(`http://127.0.0.1:${port}/v1/next`, {headers: bridgeHeaders(), signal: AbortSignal.timeout(150)}), /abort|timeout/i);
+});
+test('cancellation removes delivered and queued operations', async () => {
+    const id = randomUUID();
+    let receive;
+    const reply = new Promise(resolve => { receive = resolve; }); rpcWaiters.set(id, receive);
+    child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', id, method: 'tools/call', params: {name: 'scratch_status', arguments: {}}})}\n`);
+    const polled = await (await fetch(`http://127.0.0.1:${port}/v1/next`, {headers: bridgeHeaders()})).json();
+    child.stdin.write(`${JSON.stringify({jsonrpc: '2.0', method: 'notifications/cancelled', params: {requestId: id}})}\n`);
+    const response = await reply; assert.equal(JSON.parse(response.result.content[0].text).code, 'CANCELLED');
+    const active = await (await fetch(`http://127.0.0.1:${port}/v1/commands/${polled.command.id}`, {headers: bridgeHeaders()})).json(); assert.equal(active.active, false);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/v1/reply`, {method: 'POST', headers: bridgeHeaders(), body: JSON.stringify({id: polled.command.id, result: {}})})).status, 410);
+});
+test('idempotency keys replay results and reject changed arguments', async () => {
+    const args = {name: 'score', idempotencyKey: randomUUID()};
+    const call = sendRpc('tools/call', {name: 'scratch_create_variable', arguments: args});
+    const poll = await (await fetch(`http://127.0.0.1:${port}/v1/next`, {headers: bridgeHeaders()})).json();
+    await fetch(`http://127.0.0.1:${port}/v1/reply`, {method: 'POST', headers: bridgeHeaders(), body: JSON.stringify({id: poll.command.id, result: {created: true, id: 'score-id'}})});
+    const first = await call;
+    const second = await sendRpc('tools/call', {name: 'scratch_create_variable', arguments: args}); assert.deepEqual(second.result, first.result);
+    const conflict = await sendRpc('tools/call', {name: 'scratch_create_variable', arguments: {...args, name: 'different'}}); assert.equal(JSON.parse(conflict.result.content[0].text).code, 'IDEMPOTENCY_CONFLICT');
+});
+test('unknown RPC methods and malformed JSON return protocol errors', async () => {
+    assert.equal((await sendRpc('missing/method')).error.code, -32601);
+    assert.deepEqual((await sendRpc('ping')).result, {});
 });

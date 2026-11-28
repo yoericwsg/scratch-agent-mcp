@@ -1,5 +1,9 @@
 # Security policy
 
+> v1.10.0-beta · (c) reserved vortex studios
+
+The complete current threat model, diagnostics/privacy boundaries, archive policy, scans and crash/cancellation limitations are in [`docs/SECURITY.md`](docs/SECURITY.md). All mutation capabilities now default off; destructive and diagnostic actions always require one-time approval.
+
 Scratch Agent MCP is designed to stay on the local machine:
 
 - The HTTP bridge binds to `127.0.0.1` only.
@@ -28,3 +32,5 @@ available for the repository. Otherwise contact the repository maintainer
 privately before opening a public issue. Include a minimal reproduction,
 affected version, operating system, Node.js version, and whether the issue
 requires the user to have already enabled an extension permission.
+
+(c) reserved vortex studios

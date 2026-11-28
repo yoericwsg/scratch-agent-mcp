@@ -1,5 +1,7 @@
 ## What changed?
 
+> (c) reserved vortex studios
+
 <!-- Keep the pull request focused and explain the user-facing result. -->
 
 ## How was it tested?

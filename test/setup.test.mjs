@@ -12,7 +12,7 @@ test('setup creates a persistent local token and supports token rotation', async
     const directory = await mkdtemp(join(tmpdir(), 'scratch-agent-setup-test-'));
     const appData = join(directory, 'appdata');
     await mkdir(appData, {recursive: true});
-    const env = {...process.env, LOCALAPPDATA: appData};
+    const env = {...process.env, LOCALAPPDATA: appData, SCRATCH_AGENT_CONFIG_DIR: join(appData, 'ScratchAgentMCP')};
     const setupFile = join(projectRoot, 'scripts', 'setup.mjs');
     try {
         const first = spawnSync(process.execPath, [setupFile], {encoding: 'utf8', env});

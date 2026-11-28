@@ -8,3 +8,15 @@ Thumbs.db
 .scratch-agent/
 opencode.json
 .cursor/
+dist/
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+pairing-token.txt
+config.json
+diagnostics/
+*.zip
+release-report.local.json
+test-results/
+playwright-report/

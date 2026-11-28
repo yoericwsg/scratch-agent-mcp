@@ -1,0 +1,36 @@
+import {test, expect} from '@playwright/test';
+test('settings render, safe defaults, theme, labels, preview failure and responsive fit', async ({page}, testInfo) => {
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/options.html');
+    await expect(page.getByRole('heading', {name: 'Your workspace link'})).toBeVisible();
+    await expect(page.locator('[data-capability]')).toHaveCount(11);
+    await expect(page.locator('[data-capability="readWorkspace"]')).toBeChecked();
+    await expect(page.locator('[data-capability="editScripts"]')).not.toBeChecked();
+    await expect(page.locator('footer')).toContainText('(c) reserved vortex studios');
+    await page.locator('#bridge-url').fill('http://127.0.0.1:4317');
+    await page.locator('#pair-token').fill('test-only-token-' + 'a'.repeat(40));
+    await page.getByRole('button', {name: 'Test & connect'}).click();
+    await expect(page.locator('#pair-feedback')).toContainText('Preview only');
+    await expect(page.locator('#pair-feedback')).toHaveAttribute('data-state', 'error');
+    await expect(page.getByRole('button', {name: 'Test & connect'})).toBeEnabled();
+    await page.getByRole('combobox', {name: 'Theme', exact: true}).selectOption('light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    const dimensions = await page.evaluate(() => ({viewport: innerWidth, width: document.documentElement.scrollWidth, text: getComputedStyle(document.body).color}));
+    expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewport);
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('settings-light.png'), fullPage: true});
+    await page.getByRole('combobox', {name: 'Theme', exact: true}).selectOption('dark');
+    await page.screenshot({path: testInfo.outputPath('settings-dark.png'), fullPage: true});
+});
+test('popup handles preview failure and every action has a real outcome', async ({page}, testInfo) => {
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto('/popup.html');
+    await expect(page.locator('#popup-status-label')).toContainText('Preview only');
+    await page.getByRole('button', {name: 'Retry connection', exact: true}).click();
+    await expect(page.locator('#feedback')).toContainText('Preview only');
+    await page.getByRole('button', {name: 'Open connection settings', exact: true}).click();
+    await expect(page.locator('#feedback')).toContainText('Load the extension');
+    await expect(page.locator('footer')).toContainText('(c) reserved vortex studios');
+    expect(errors).toEqual([]);
+    await page.screenshot({path: testInfo.outputPath('popup.png')});
+});

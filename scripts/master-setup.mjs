@@ -4,6 +4,7 @@ import {existsSync} from 'node:fs';
 import {homedir, platform} from 'node:os';
 import {basename, dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {configDirectory} from '../src/config.mjs';
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SCRIPT_DIR, '..');
@@ -11,7 +12,7 @@ const SERVER_PATH = join(ROOT, 'src', 'server.mjs');
 const SETUP_PATH = join(SCRIPT_DIR, 'setup.mjs');
 const EXTENSION_PATH = join(ROOT, 'extension');
 const APP_DATA = process.env.LOCALAPPDATA || join(homedir(), '.config');
-const CONFIG_DIR = join(APP_DATA, 'ScratchAgentMCP');
+const CONFIG_DIR = configDirectory();
 const INTEGRATION_DIR = join(CONFIG_DIR, 'integrations');
 const BACKUP_DIR = join(CONFIG_DIR, 'backups');
 const LOCAL_CONFIG_PATH = join(CONFIG_DIR, 'config.json');
@@ -145,7 +146,6 @@ export function mergeOpenCodeServer(config, serverName = 'scratch-agent') {
                 [serverName]: {
                     type: 'local',
                     command: [process.execPath, SERVER_PATH],
-                    enabled: true,
                     protocol: 'legacy'
                 }
             }
@@ -309,6 +309,7 @@ async function main() {
     const dryRun = process.argv.includes('--dry-run');
     print('============================================================');
     print(' Scratch Agent MCP — ADVANCED / RISKY MASTER SETUP');
+    print(' (c) reserved vortex studios');
     print('============================================================');
     print('This command can create a local pairing token, update selected MCP');
     print('client configuration, open the unpacked extension folder, and start');
@@ -334,7 +335,7 @@ async function main() {
     const options = [...clients];
     if (!options.some(client => client.key === 'browser')) options.push({key: 'browser', label: 'Browser extension (manual load)'});
     options.push({key: 'generic', label: 'Other MCP client (generic config snippet)'});
-    const selected = await choose('Select what to configure:', options);
+    const selected = dryRun ? options.map(option => option.key) : await choose('Select what to configure:', options);
     const selectedForConfig = selected.filter(key => key !== 'browser');
 
     if (selected.includes('browser')) {

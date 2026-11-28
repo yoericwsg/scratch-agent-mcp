@@ -1,6 +1,6 @@
 {
   "name": "scratch-agent-mcp",
-  "version": "0.2.0",
+  "version": "1.10.0-beta",
   "private": false,
   "description": "A local MCP bridge for Scratch and TurboWarp editors",
   "type": "module",
@@ -9,10 +9,19 @@
     "setup:advanced": "node scripts/master-setup.mjs",
     "start": "node src/server.mjs",
     "preview": "node scripts/preview.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node scripts/build-extension.mjs",
+    "lint": "node scripts/check.mjs && node scripts/check-secrets.mjs",
+    "release:check": "npm run lint && node --test",
+    "test:ui": "playwright test",
+    "test:live": "node scripts/live-smoke.mjs",
+    "package:extension": "python scripts/package_extension.py"
   },
   "engines": {
     "node": ">=20"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
 }
