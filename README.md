@@ -14,7 +14,6 @@ A local-first MCP server and Chrome extension that let an AI agent inspect and m
 | Guided setup | [`master-setup.bat`](master-setup.bat) or [`ADVANCED-SETUP.md`](ADVANCED-SETUP.md) |
 | Manual setup | [Install and pair](#install-and-pair) |
 | Add Cursor/OpenCode/Codex/Claude | [`INTEGRATIONS.md`](INTEGRATIONS.md) |
-| Record a tutorial or demo | [`VIDEO-GUIDE.md`](VIDEO-GUIDE.md) |
 | Contribute code | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Report a security issue | [`SECURITY.md`](SECURITY.md) |
 
