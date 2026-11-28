@@ -19,6 +19,7 @@ jobs:
           node --check src/server.mjs
           node --check src/core.mjs
           node --check scripts/setup.mjs
+          node --check scripts/master-setup.mjs
           node --check scripts/preview.mjs
           node --check extension/service-worker.js
           node --check extension/content.js

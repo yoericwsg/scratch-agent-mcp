@@ -10,6 +10,7 @@ const CONFIG_PATH = join(process.env.LOCALAPPDATA || join(homedir(), '.config'),
 const MAX_REQUEST_BYTES = 1024 * 1024;
 const PAGE_TIMEOUT_MS = 25_000;
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const standalone = process.argv.includes('--standalone');
 
 let localConfig;
 try {
@@ -287,7 +288,7 @@ async function handleRpc(message) {
                 result: {
                     protocolVersion: '2025-03-26',
                     capabilities: {tools: {listChanged: false}},
-                    serverInfo: {name: 'scratch-agent-mcp', version: '0.1.0'}
+                    serverInfo: {name: 'scratch-agent-mcp', version: '0.2.0'}
                 }
             };
         }
@@ -315,42 +316,44 @@ async function handleRpc(message) {
 
 let inputBuffer = '';
 process.stdin.setEncoding('utf8');
-process.stdin.on('data', chunk => {
-    inputBuffer += chunk;
-    if (inputBuffer.length > MAX_REQUEST_BYTES * 2) {
-        console.error('[scratch-agent-mcp] Dropping oversized stdio input buffer.');
-        inputBuffer = '';
-        return;
-    }
-    let newline;
-    while ((newline = inputBuffer.indexOf('\n')) >= 0) {
-        const line = inputBuffer.slice(0, newline).trim();
-        inputBuffer = inputBuffer.slice(newline + 1);
-        if (!line) continue;
-        void (async () => {
-            let message;
-            try {
-                message = JSON.parse(line);
-            } catch {
-                process.stdout.write(`${JSON.stringify(rpcError(null, -32700, 'Parse error'))}\n`);
-                return;
-            }
-            const response = await handleRpc(message);
-            if (response) process.stdout.write(`${JSON.stringify(response)}\n`);
-        })().catch(error => console.error(`[scratch-agent-mcp] RPC handling error: ${error.message}`));
-    }
-});
+if (!standalone) {
+    process.stdin.on('data', chunk => {
+        inputBuffer += chunk;
+        if (inputBuffer.length > MAX_REQUEST_BYTES * 2) {
+            console.error('[scratch-agent-mcp] Dropping oversized stdio input buffer.');
+            inputBuffer = '';
+            return;
+        }
+        let newline;
+        while ((newline = inputBuffer.indexOf('\n')) >= 0) {
+            const line = inputBuffer.slice(0, newline).trim();
+            inputBuffer = inputBuffer.slice(newline + 1);
+            if (!line) continue;
+            void (async () => {
+                let message;
+                try {
+                    message = JSON.parse(line);
+                } catch {
+                    process.stdout.write(`${JSON.stringify(rpcError(null, -32700, 'Parse error'))}\n`);
+                    return;
+                }
+                const response = await handleRpc(message);
+                if (response) process.stdout.write(`${JSON.stringify(response)}\n`);
+            })().catch(error => console.error(`[scratch-agent-mcp] RPC handling error: ${error.message}`));
+        }
+    });
 
-process.stdin.on('end', () => {
-    for (const entry of pending.values()) {
-        clearTimeout(entry.timeout);
-        entry.reject(new Error('MCP client disconnected.'));
-    }
-    pending.clear();
-    for (const waiter of waitingPolls) {
-        clearTimeout(waiter.timeout);
-        if (!waiter.response.writableEnded) sendJson(waiter.response, 503, {error: 'MCP server is shutting down.'});
-    }
-    waitingPolls.clear();
-    bridge.close();
-});
+    process.stdin.on('end', () => {
+        for (const entry of pending.values()) {
+            clearTimeout(entry.timeout);
+            entry.reject(new Error('MCP client disconnected.'));
+        }
+        pending.clear();
+        for (const waiter of waitingPolls) {
+            clearTimeout(waiter.timeout);
+            if (!waiter.response.writableEnded) sendJson(waiter.response, 503, {error: 'MCP server is shutting down.'});
+        }
+        waitingPolls.clear();
+        bridge.close();
+    });
+}

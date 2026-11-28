@@ -2,7 +2,21 @@
 
 A local-first MCP server and Chrome extension that let an AI agent inspect and make **explicitly permitted changes** in an open Scratch or TurboWarp editor. The extension is the bridge between MCP (stdio) and the editor tab; it does not automate clicks or send your Scratch login to the agent.
 
-> **Status:** early prototype (0.1.0). Scratch and TurboWarp can change internal editor APIs. Support is best-effort; the included tools fail with an explanatory error if the current editor cannot be inspected safely.
+> **Status:** early prototype (0.2.0). Scratch and TurboWarp can change internal editor APIs. Support is best-effort; the included tools fail with an explanatory error if the current editor cannot be inspected safely.
+
+> **Fastest path:** run `master-setup.bat`, choose the integrations you actually
+> use, then follow the prompts. It is intentionally marked **ADVANCED / RISKY**.
+
+## Start here
+
+| Goal | Read/run |
+| --- | --- |
+| Guided setup | [`master-setup.bat`](master-setup.bat) or [`ADVANCED-SETUP.md`](ADVANCED-SETUP.md) |
+| Manual setup | [Install and pair](#install-and-pair) |
+| Add Cursor/OpenCode/Codex/Claude | [`INTEGRATIONS.md`](INTEGRATIONS.md) |
+| Record a tutorial or demo | [`VIDEO-GUIDE.md`](VIDEO-GUIDE.md) |
+| Contribute code | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
+| Report a security issue | [`SECURITY.md`](SECURITY.md) |
 
 ## What it can do
 
@@ -38,7 +52,10 @@ node ./scripts/setup.mjs
 
 `setup.mjs` prints a randomly generated pairing token and stores it in `%LOCALAPPDATA%\ScratchAgentMCP\config.json` plus `%LOCALAPPDATA%\ScratchAgentMCP\pairing-token.txt` on Windows, or `~/.config/ScratchAgentMCP/` on macOS/Linux. Keep this token private. Your MCP client launches the server process when it connects; you normally do **not** need to run `npm start` separately. The server listens on `127.0.0.1:4317`, not your network interfaces.
 
-To rotate a token that may have leaked, run `node ./scripts/setup.mjs --rotate`, then re-pair the extension. OpenCode's `{file:...}` config automatically reads the new token; update any MCP client config where the token was copied directly.
+To rotate a token that may have leaked, run `node ./scripts/setup.mjs --rotate`,
+then re-pair the extension. Clients using the device-local setup directory do
+not need a config edit. If you explicitly set `SCRATCH_MCP_TOKEN` in a client,
+replace that private value too.
 
 ### 2. Add the MCP server to your AI client
 
@@ -51,20 +68,23 @@ MCP clients launch this server as a **local stdio process**. Replace the example
   "mcpServers": {
     "scratch-agent": {
       "command": "node",
-      "args": ["C:/path/to/scratch-agent-mcp/src/server.mjs"],
-      "env": {
-        "SCRATCH_MCP_TOKEN": "PASTE_THE_LOCAL_PAIRING_TOKEN_HERE"
-      }
+      "args": ["C:/path/to/scratch-agent-mcp/src/server.mjs"]
     }
   }
 }
 ```
 
+The server reads the token from the device-local setup directory, so the token
+does not need to be copied into client config. `SCRATCH_MCP_TOKEN` remains
+available as an optional environment override for isolated/test setups.
+
 For Claude Desktop, this is usually in `%APPDATA%\Claude\claude_desktop_config.json`. Restart Claude Desktop after editing the config.
 
 #### OpenCode example
 
-Add this to `opencode.json` in your OpenCode config directory or project root. Use forward slashes in Windows paths. `{file:...}` keeps the token out of the JSON file:
+Add this to `opencode.json` in your OpenCode config directory or project root.
+Use forward slashes in Windows paths. The server reads the device-local token,
+so no token belongs in this file:
 
 ```json
 {
@@ -74,9 +94,6 @@ Add this to `opencode.json` in your OpenCode config directory or project root. U
       "scratch-agent": {
         "type": "local",
         "command": ["node", "C:/path/to/scratch-agent-mcp/src/server.mjs"],
-        "environment": {
-          "SCRATCH_MCP_TOKEN": "{file:C:/Users/YOU/AppData/Local/ScratchAgentMCP/pairing-token.txt}"
-        },
         "protocol": "legacy"
       }
     }
@@ -84,7 +101,10 @@ Add this to `opencode.json` in your OpenCode config directory or project root. U
 }
 ```
 
-For clients without file substitution, use a private machine-local configuration or an environment variable instead of committing the token. Anyone with the token and access to your browser extension could issue calls to the local bridge.
+For clients that do not use the local config path, set `SCRATCH_MCP_TOKEN`
+through a private machine-local environment setting rather than committing a
+token. Anyone with the token and access to your browser extension could issue
+calls to the local bridge.
 
 ### 3. Load the extension
 
@@ -96,6 +116,32 @@ For clients without file substitution, use a private machine-local configuration
 6. Open a project in `https://scratch.mit.edu/` or `https://turbowarp.org/`. Select **Scripts** / **Code** so the block workspace is loaded.
 
 The Chrome extension host permissions are limited to those two editor sites and the local bridge. It uses Chrome's `scripting` API to run an allowlisted operation in the selected tab; it does not install an editor script or add blocks to Scratch's extension catalog.
+
+## Advanced master setup
+
+If you want a guided setup that detects installed clients and asks what to do,
+run the clearly labelled **ADVANCED / RISKY** command:
+
+```cmd
+master-setup.bat
+```
+
+It can run pairing setup, offer Codex CLI, OpenCode, Claude Code, Claude
+Desktop, Cursor, Antigravity IDE, generic MCP output, and the browser extension
+manual-load steps. It asks before config changes and process launch, backs up
+existing JSON under `%LOCALAPPDATA%\ScratchAgentMCP\backups`, and never puts the
+pairing token into generated client config.
+
+Preview detection without writing, opening, or launching anything:
+
+```cmd
+master-setup.bat --dry-run
+```
+
+Read [ADVANCED-SETUP.md](ADVANCED-SETUP.md) and
+[INTEGRATIONS.md](INTEGRATIONS.md) first. Browser extensions cannot be silently
+installed by a local script; **Load unpacked** remains a manual Chrome/Edge
+step.
 
 ## Settings and safety
 
@@ -119,7 +165,7 @@ Editing blocks changes the open project in the browser. Review it and use the ed
 - **Workspace not ready** — choose Scripts/Code, wait for blocks to appear, then retry. Reloading the editor may help after Scratch updates.
 - **Permission is off** — turn on the corresponding capability in Settings. Script and variable edits can additionally prompt once for approval.
 - **Client does not discover tools** — restart the MCP client after editing its config and confirm its local process can run `node`.
-- **Port 4317 is busy** — edit the `port` in `%LOCALAPPDATA%\ScratchAgentMCP\config.json` and update `BRIDGE_URL` / extension host permissions to match before loading the extension. (Configurable port UI is not included in v0.1.)
+- **Port 4317 is busy** — edit the `port` in `%LOCALAPPDATA%\ScratchAgentMCP\config.json` and update `BRIDGE_URL` in `extension/service-worker.js` plus the extension host permission before loading the extension. (Configurable port UI is not included yet.)
 
 ## Development and checks
 
@@ -130,6 +176,7 @@ node --test
 node --check .\src\server.mjs
 node --check .\src\core.mjs
 node --check .\scripts\setup.mjs
+node --check .\scripts\master-setup.mjs
 node --check .\scripts\preview.mjs
 node --check .\extension\service-worker.js
 node --check .\extension\content.js

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Scratch Agent Link",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Connect a local MCP agent to the Scratch or TurboWarp editor you choose.",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "scripting"],

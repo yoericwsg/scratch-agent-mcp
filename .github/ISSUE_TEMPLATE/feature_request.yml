@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a focused, safety-preserving improvement.
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What user workflow is currently difficult?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety checklist
+      options:
+        - label: This does not require credentials, cookies, or hidden cloud access.
+          required: true
+        - label: Any edit or control action can remain explicitly permissioned.
+          required: true
