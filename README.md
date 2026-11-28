@@ -147,18 +147,16 @@ Then open `http://127.0.0.1:4173/options.html`. This is only a visual preview; c
 
 The page-to-extension `postMessage` bridge is intentionally not used: it would allow the page to fake operation results or invoke editor actions. The service worker runs a self-contained function through `chrome.scripting.executeScript` only after permission checks (and, for edits, user approval).
 
-## Publish this project on GitHub
+## GitHub repository
 
-The GitHub CLI (`gh`) must be installed and authenticated (`gh auth login`). From the repository folder, review the files and then:
+This project is published publicly at <https://github.com/yoericwsg/scratch-agent-mcp>. Clone it with:
 
 ```powershell
-git init -b main
-git add .
-git commit -m "Build local Scratch Agent MCP bridge"
-gh repo create YOUR_GITHUB_USERNAME/scratch-agent-mcp --public --source=. --remote=origin --push
+git clone https://github.com/yoericwsg/scratch-agent-mcp.git
+cd scratch-agent-mcp
 ```
 
-Use `--private` instead of `--public` if that is your preference. `gh repo create` creates a new remote; pick an unused repo name if `scratch-agent-mcp` already exists.
+Then follow the install steps above. For your own version, use GitHub's **Fork** button or create a separate repository under your account and push your clone there. Never commit your local pairing token.
 
 ## License and project relationship
 
