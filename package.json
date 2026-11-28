@@ -1,0 +1,17 @@
+{
+  "name": "scratch-agent-mcp",
+  "version": "0.1.0",
+  "private": false,
+  "description": "A local MCP bridge for Scratch and TurboWarp editors",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "start": "node src/server.mjs",
+    "preview": "node scripts/preview.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

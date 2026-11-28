@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101517">
+  <meta name="description" content="Pair the local Scratch Agent MCP bridge and choose which workspace capabilities your AI agent can use.">
+  <title>Scratch Agent Link — Settings</title>
+  <link rel="stylesheet" href="ui.css">
+  <script src="options.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Settings navigation">
+      <a class="brand" href="options.html">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span class="brand-name">Scratch Agent<span>LINK</span></span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <a class="nav-item active" href="#connection"><span class="nav-icon" aria-hidden="true">◈</span>Connection</a>
+      <a class="nav-item" href="#permissions"><span class="nav-icon" aria-hidden="true">⌘</span>Agent permissions</a>
+      <a class="nav-item" href="#setup"><span class="nav-icon" aria-hidden="true">↗</span>Setup guide</a>
+      <div class="sidebar-bottom">
+        <div class="local-chip"><span class="status-dot" aria-hidden="true"></span><span>Local-only bridge</span></div>
+        <span class="version">VERSION 0.1.0 · OPEN SOURCE</span>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>Scratch Agent Link</span><span class="crumb-slash">/</span><strong>Settings</strong></div>
+        <a class="text-link" href="#setup">Setup guide <span aria-hidden="true">↓</span></a>
+      </header>
+
+      <div class="content-wrap">
+        <section class="page-heading">
+          <div class="eyebrow"><span class="eyebrow-line"></span>CONTROL ROOM</div>
+          <h1>Make, with an agent.</h1>
+          <p>Pair your local MCP server, choose an editor tab, and decide what your AI is allowed to do.</p>
+        </section>
+
+        <section class="connection-card panel" id="connection" aria-labelledby="connection-title">
+          <div class="connection-top">
+            <div>
+              <div class="section-kicker">01 / CONNECTION</div>
+              <h2 id="connection-title">Your workspace link</h2>
+              <p class="section-description">A private bridge between your agent and the editor tab you have open.</p>
+            </div>
+            <div class="connection-status" id="connection-status" data-state="offline"><span class="status-dot"></span><span id="connection-label">Not connected</span></div>
+          </div>
+
+          <div class="connection-grid">
+            <div class="connection-summary">
+              <div class="connection-icon" aria-hidden="true"><span>↔</span></div>
+              <div class="summary-label">EDITOR TAB</div>
+              <div class="summary-value" id="editor-title">No editor tab found</div>
+              <div class="summary-meta" id="editor-meta">Open Scratch or TurboWarp to connect</div>
+              <button class="quiet-button" type="button" id="refresh-status">Refresh status <span aria-hidden="true">↻</span></button>
+            </div>
+            <form class="pair-form" id="pair-form">
+              <label for="pair-token">LOCAL PAIRING TOKEN</label>
+              <p class="field-help" id="token-description">Generated on this device by <code>node .\scripts\setup.mjs</code>. It stays in your browser and local config.</p>
+              <div class="input-row">
+                <input id="pair-token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token from setup output" aria-describedby="token-description token-help">
+                <button class="icon-button" id="toggle-token" type="button" aria-label="Show token"><span aria-hidden="true">◉</span></button>
+              </div>
+              <div id="token-help" class="visually-hidden">The pairing token is stored locally in this browser.</div>
+              <div class="form-actions">
+                <button class="primary-button" type="submit" id="connect-button"><span class="button-spark" aria-hidden="true">✳</span> Save &amp; connect</button>
+                <button class="danger-link" type="button" id="disconnect-button">Forget token</button>
+              </div>
+              <p class="form-feedback" id="pair-feedback" aria-live="polite"></p>
+            </form>
+          </div>
+          <div class="card-footnote"><span aria-hidden="true">⌑</span> The MCP server listens on <code>127.0.0.1</code> only. No Scratch login or cloud credentials are read.</div>
+        </section>
+
+        <section class="permissions-section" id="permissions" aria-labelledby="permissions-title">
+          <div class="section-heading-row">
+            <div>
+              <div class="section-kicker">02 / CAPABILITIES</div>
+              <h2 id="permissions-title">What can the agent do?</h2>
+              <p class="section-description">Choose each capability separately. Workspace edits can also ask you every time.</p>
+            </div>
+            <span class="permission-count" id="permission-count">2 ENABLED</span>
+          </div>
+
+          <div class="permission-list">
+            <label class="permission-row">
+              <span class="permission-icon read" aria-hidden="true">⌕</span>
+              <span class="permission-copy"><strong>Read workspace</strong><small>See sprites, variables, and a summary of existing blocks.</small></span>
+              <span class="permission-badge safe">READ ONLY</span>
+              <input class="switch-input" type="checkbox" data-capability="readWorkspace">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="permission-row">
+              <span class="permission-icon variable" aria-hidden="true">x</span>
+              <span class="permission-copy"><strong>Create variables &amp; lists</strong><small>Add a named scalar variable or list to the current workspace.</small></span>
+              <span class="permission-badge edit">EDIT</span>
+              <input class="switch-input" type="checkbox" data-capability="createVariables">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="permission-row">
+              <span class="permission-icon script" aria-hidden="true">▤</span>
+              <span class="permission-copy"><strong>Build scripts</strong><small>Add an allowlisted sequence of blocks to the selected sprite.</small></span>
+              <span class="permission-badge edit">EDIT</span>
+              <input class="switch-input" type="checkbox" data-capability="editScripts">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="permission-row">
+              <span class="permission-icon playback" aria-hidden="true">▶</span>
+              <span class="permission-copy"><strong>Control playback</strong><small>Start with the green flag or stop running scripts.</small></span>
+              <span class="permission-badge control">CONTROL</span>
+              <input class="switch-input" type="checkbox" data-capability="controlPlayback">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+            <label class="permission-row">
+              <span class="permission-icon turbo" aria-hidden="true">ϟ</span>
+              <span class="permission-copy"><strong>Toggle TurboWarp mode</strong><small>Change the editor's VM turbo mode when the editor supports it.</small></span>
+              <span class="permission-badge control">CONTROL</span>
+              <input class="switch-input" type="checkbox" data-capability="turboMode">
+              <span class="switch" aria-hidden="true"></span>
+            </label>
+          </div>
+
+          <label class="confirm-row">
+            <span class="confirm-icon" aria-hidden="true">✓</span>
+            <span class="permission-copy"><strong>Ask before workspace edits</strong><small>Show a one-time Allow / Deny prompt before creating variables or scripts.</small></span>
+            <input class="switch-input" type="checkbox" id="confirm-edits">
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+          <p class="save-note" id="permission-feedback" aria-live="polite">Changes save automatically on this device.</p>
+        </section>
+
+        <section class="setup-section panel" id="setup" aria-labelledby="setup-title">
+          <div class="setup-heading">
+            <div><div class="section-kicker">03 / QUICK START</div><h2 id="setup-title">From install to first block.</h2></div>
+            <span class="setup-glyph" aria-hidden="true">⌘</span>
+          </div>
+          <div class="steps-grid">
+            <article class="setup-step"><span class="step-number">01</span><h3>Pair the server</h3><p>Generate your device-local token. Your MCP client launches the server from its config.</p><code class="code-block">node .\scripts\setup.mjs</code></article>
+            <article class="setup-step"><span class="step-number">02</span><h3>Connect your agent</h3><p>Add the local MCP config from README so your client launches the bridge process.</p><code class="code-block">mcp / scratch-agent</code></article>
+            <article class="setup-step"><span class="step-number">03</span><h3>Load the extension</h3><p>Choose Load unpacked in <code>chrome://extensions</code>, select <strong>extension/</strong>, and paste the token above.</p><a class="readme-link" href="#connection">Go to pairing settings <span aria-hidden="true">↑</span></a></article>
+          </div>
+          <div class="support-note"><span class="support-light" aria-hidden="true"></span><span>Best-effort editor support: Scratch and TurboWarp can change internal APIs. If the editor reports that its workspace is not ready, switch to the Scripts/Code tab and retry.</span></div>
+        </section>
+
+        <footer class="footer"><span>BUILT FOR MAKING, NOT PUBLISHING.</span><span>Scratch Agent Link · Local-first by design</span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

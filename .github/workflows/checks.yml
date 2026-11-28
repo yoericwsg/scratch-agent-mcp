@@ -1,0 +1,28 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run tests
+        run: node --test
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/server.mjs
+          node --check src/core.mjs
+          node --check scripts/setup.mjs
+          node --check scripts/preview.mjs
+          node --check extension/service-worker.js
+          node --check extension/content.js
+          node --check extension/options.js
+          node --check extension/popup.js
+      - name: Validate extension manifest
+        run: node -e "JSON.parse(require('node:fs').readFileSync('extension/manifest.json', 'utf8'))"

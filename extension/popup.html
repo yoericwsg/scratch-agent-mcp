@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scratch Agent Link</title>
+  <link rel="stylesheet" href="ui.css">
+  <script src="popup.js" defer></script>
+</head>
+<body class="popup-body">
+  <main class="popup-shell">
+    <header class="popup-header"><span class="brand-mark" aria-hidden="true">S</span><div class="brand-name">Scratch Agent<span>LINK</span></div><button class="popup-settings" type="button" id="open-settings" aria-label="Open settings"><span aria-hidden="true">⚙</span></button></header>
+    <div class="popup-status" id="popup-status" data-state="offline"><span class="status-dot"></span><span id="popup-status-label">Checking local bridge…</span></div>
+    <section class="popup-editor"><div class="summary-label">ACTIVE EDITOR</div><strong id="popup-editor-title">No editor tab found</strong><span id="popup-editor-url">Open a Scratch or TurboWarp project</span></section>
+    <div class="popup-capabilities"><span>ENABLED CAPABILITIES</span><strong id="popup-capabilities">—</strong></div>
+    <button class="primary-button popup-cta" id="popup-connect" type="button">Open connection settings <span aria-hidden="true">↗</span></button>
+    <p class="popup-foot">The agent can only access capabilities you enable.</p>
+  </main>
+</body>
+</html>

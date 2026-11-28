@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Scratch Agent Link",
+  "version": "0.1.0",
+  "description": "Connect a local MCP agent to the Scratch or TurboWarp editor you choose.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage", "scripting"],
+  "host_permissions": [
+    "https://scratch.mit.edu/*",
+    "https://turbowarp.org/*",
+    "http://127.0.0.1:4317/*"
+  ],
+  "background": {"service_worker": "service-worker.js"},
+  "action": {
+    "default_title": "Scratch Agent Link",
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://scratch.mit.edu/*", "https://turbowarp.org/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ]
+}
